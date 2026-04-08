@@ -1,0 +1,965 @@
+import { useState, useMemo, useRef } from "react";
+
+const C = {
+  bg: "#080A0F",
+  surface: "#0F1218",
+  card: "#141820",
+  border: "#1C2130",
+  borderHover: "#2A3450",
+  gold: "#D4A843",
+  goldDim: "#A07830",
+  green: "#10B981",
+  greenDim: "#064E3B",
+  red: "#F43F5E",
+  redDim: "#4C0519",
+  orange: "#F97316",
+  orangeDim: "#431407",
+  blue: "#3B82F6",
+  purple: "#8B5CF6",
+  teal: "#14B8A6",
+  text: "#E2E8F0",
+  sub: "#94A3B8",
+  dim: "#475569",
+  white: "#F8FAFC",
+};
+
+const VERDICTS = {
+  "ACHETER": { color: C.green, bg: C.greenDim, icon: "▲" },
+  "SURVEILLER": { color: C.gold, bg: "#2A1F00", icon: "◆" },
+  "ÉVITER": { color: C.red, bg: C.redDim, icon: "▼" },
+};
+
+const SECTEURS = ["Tous", "Luxe", "Défense & Aéro", "Énergie", "Tech & Logiciel", "Banque & Assurance", "Santé & Pharma", "Industrie", "Télécom & Médias", "Conso & Distrib", "Matériaux"];
+
+const cac40 = [
+  {
+    nom: "Air Liquide", ticker: "AI.PA", secteur: "Industrie",
+    per: 28, dividende: 2.2, roe: 17, dette: 2.5, perf1an: "+8%", perf5ans: "+68%",
+    capi: "75 Mds€", score45: 8.5, scoreTransmission: 5,
+    verdict: "ACHETER",
+    moat: "Quasi-monopole mondial. Infrastructures (pipelines) impossibles à répliquer.",
+    these: "47 ans consécutifs de hausse du dividende. Leader incontesté des gaz industriels. Repositionnement stratégique sur l'hydrogène vert = relais de croissance décennal. Clientèle captive (contrats 15-20 ans). Croissance prévisible ~7%/an.",
+    risques: "Valorisation premium permanente. Croissance organique modérée. Exposition aux cycles industriels.",
+    transmission: "Idéal. Dividende croissant depuis 47 ans, visibilité maximale, faible volatilité. Valeur patrimoniale par excellence.",
+    catalyseurs: ["Hydrogène vert", "Contrats long terme", "Expansion Asie"],
+  },
+  {
+    nom: "Airbus", ticker: "AIR.PA", secteur: "Défense & Aéro",
+    per: 24, dividende: 1.4, roe: 32, dette: 0.8, perf1an: "+2%", perf5ans: "+72%",
+    capi: "110 Mds€", score45: 8.0, scoreTransmission: 3,
+    verdict: "ACHETER",
+    moat: "Duopole mondial avec Boeing. Carnet de commandes 10 ans de visibilité. Switching cost maximal.",
+    these: "Carnet de commandes record de 8 500 appareils (~900 Mds$). Boeing en crise structurelle = part de marché bonus. Trafic aérien mondial en croissance ininterrompue. Montée en cadence A320neo.",
+    risques: "Problèmes supply chain. Dépendance moteurs (CFM/GE). Risque géopolitique (export China).",
+    transmission: "Bon mais dividende faible. Intéressant pour la plus-value à 10 ans plutôt que le revenu.",
+    catalyseurs: ["Problèmes Boeing", "Reprise trafic aérien", "A320neo", "Défense EU"],
+  },
+  {
+    nom: "AXA", ticker: "CS.PA", secteur: "Banque & Assurance",
+    per: 10, dividende: 6.2, roe: 14, dette: 1.2, perf1an: "+18%", perf5ans: "+58%",
+    capi: "72 Mds€", score45: 7.0, scoreTransmission: 5,
+    verdict: "ACHETER",
+    moat: "Leader européen de l'assurance. Diversification géographique massive. Actifs sous gestion considérables.",
+    these: "PER très bas pour un leader mondial. Dividende parmi les plus élevés du CAC 40 et en croissance. Hausse des taux = bénéfice direct (meilleur rendement du float). Stratégie simplification réussie.",
+    risques: "Exposition aux catastrophes naturelles (coûts sinistres). Risque réglementaire Solvency II.",
+    transmission: "Excellent pour la transmission. Dividende élevé et stable = rente régulière.",
+    catalyseurs: ["Hausse des taux", "Croissance Asia", "Dividende croissant"],
+  },
+  {
+    nom: "BNP Paribas", ticker: "BNP.PA", secteur: "Banque & Assurance",
+    per: 7, dividende: 7.1, roe: 10, dette: null, perf1an: "+12%", perf5ans: "+28%",
+    capi: "68 Mds€", score45: 6.0, scoreTransmission: 4,
+    verdict: "SURVEILLER",
+    moat: "1ère banque de la zone euro. Diversification retail/CIB/gestion d'actifs.",
+    these: "Valorisation extrêmement décotée vs valeur comptable. Dividende élevé et rachats d'actions massifs. Bénéficiaire des taux hauts sur les marges d'intérêt. Potentiel de re-rating si environnement stabilisé.",
+    risques: "Exposition aux cycles économiques. Risque souverain EU. Pression réglementaire continue. Faible ROE structurel.",
+    transmission: "Dividende élevé mais cyclique. À surveiller en cas de crise crédit.",
+    catalyseurs: ["Taux hauts prolongés", "Rachats actions", "Consolidation bancaire EU"],
+  },
+  {
+    nom: "Capgemini", ticker: "CAP.PA", secteur: "Tech & Logiciel",
+    per: 18, dividende: 1.8, roe: 16, dette: 1.4, perf1an: "-8%", perf5ans: "+55%",
+    capi: "30 Mds€", score45: 7.5, scoreTransmission: 3,
+    verdict: "SURVEILLER",
+    moat: "Leader européen IT services. Exposition IA et transformation digitale. Relations clients long terme.",
+    these: "Repositionnement massif sur l'IA générative. Carnet de commandes solide malgré la prudence des DSI. Recul 2024 = opportunité d'entrée. Marges en amélioration structurelle.",
+    risques: "Pression sur les prix. Concurrence Inde (Infosys, TCS). Ralentissement des budgets IT entreprises.",
+    transmission: "Moyen. Dividende faible, plus-value principale.",
+    catalyseurs: ["IA générative", "Reprise IT spending", "Cloud transformation"],
+  },
+  {
+    nom: "Carrefour", ticker: "CA.PA", secteur: "Conso & Distrib",
+    per: 10, dividende: 4.8, roe: 11, dette: 2.8, perf1an: "-15%", perf5ans: "-22%",
+    capi: "12 Mds€", score45: 4.5, scoreTransmission: 3,
+    verdict: "ÉVITER",
+    moat: "Réseau mondial important mais érodé. Marque reconnue. Pouvoir de négociation fournisseurs.",
+    these: "Décote de valeur significative. Restructuration en cours. Dividende élevé. Mais la thèse structurelle est faible face à Amazon, Lidl, et l'e-commerce.",
+    risques: "Pression concurrentielle intense (hard discount, Amazon). Faible croissance organique. Marges structurellement sous pression. Exposition marchés émergents volatils.",
+    transmission: "Déconseillé pour la transmission — dynamique de marché défavorable long terme.",
+    catalyseurs: ["Restructuration", "E-commerce propre"],
+  },
+  {
+    nom: "Crédit Agricole", ticker: "ACA.PA", secteur: "Banque & Assurance",
+    per: 7, dividende: 6.8, roe: 11, dette: null, perf1an: "+22%", perf5ans: "+42%",
+    capi: "40 Mds€", score45: 6.5, scoreTransmission: 4,
+    verdict: "SURVEILLER",
+    moat: "Leader bancaire retail France. Modèle mutualiste = stabilité. Filiales diversifiées (Amundi, LCL, Predica).",
+    these: "PER très bas. Dividende élevé. Modèle mutualiste protecteur. Amundi = perle cachée (leader gestion d'actifs EU). Bénéficiaire taux hauts.",
+    risques: "Exposition immobilier français. Cyclicité bancaire. Risque souverain.",
+    transmission: "Bon. Dividende solide et modèle défensif.",
+    catalyseurs: ["Amundi croissance", "Taux hauts", "Assurance-vie"],
+  },
+  {
+    nom: "Danone", ticker: "BN.PA", secteur: "Conso & Distrib",
+    per: 15, dividende: 3.5, roe: 9, dette: 3.1, perf1an: "+10%", perf5ans: "-8%",
+    capi: "38 Mds€", score45: 6.0, scoreTransmission: 3,
+    verdict: "SURVEILLER",
+    moat: "Marques mondiales reconnues (Evian, Activia, Nutrilon). Distribution internationale.",
+    these: "Restructuration Faber en cours. Réduction dette. Retour aux fondamentaux. Redressement marges en cours. Valorisation raisonnable vs pairs.",
+    risques: "Croissance faible. Marques sous pression private label. Transition alimentaire défavorable.",
+    transmission: "Moyen. Dividende stable mais faible dynamique.",
+    catalyseurs: ["Restructuration", "Alimentation santé", "Marchés émergents"],
+  },
+  {
+    nom: "Dassault Systèmes", ticker: "DSY.PA", secteur: "Tech & Logiciel",
+    per: 30, dividende: 0.5, roe: 14, dette: 2.1, perf1an: "-22%", perf5ans: "+18%",
+    capi: "38 Mds€", score45: 7.5, scoreTransmission: 2,
+    verdict: "SURVEILLER",
+    moat: "Leader mondial logiciel 3D industriel (CATIA, SolidWorks, SIMULIA). Switching cost maximum — on ne change pas de PLM.",
+    these: "Recul 2023-2024 lié à ralentissement pharma (MEDIDATA). Thèse long terme intacte : monde virtuel industriel, jumeaux numériques, électrification automobile. Entrée opportuniste possible.",
+    risques: "Croissance décevante post-COVID. Intégration MEDIDATA longue. Valorisation encore élevée malgré recul.",
+    transmission: "Faible dividende. Pure valeur de croissance — pas pour la transmission revenus.",
+    catalyseurs: ["Jumeaux numériques", "Électrification auto", "IA industrielle"],
+  },
+  {
+    nom: "Engie", ticker: "ENGI.PA", secteur: "Énergie",
+    per: 11, dividende: 7.2, roe: 12, dette: 3.8, perf1an: "+5%", perf5ans: "+32%",
+    capi: "45 Mds€", score45: 6.5, scoreTransmission: 4,
+    verdict: "SURVEILLER",
+    moat: "Infrastructure énergétique critique. Leader EU renouvelables. Contrats régulés long terme.",
+    these: "Dividende très élevé. Transition énergétique = vent favorable structurel. Investissements massifs renouvelables. État actionnaire = stabilité.",
+    risques: "Dette élevée. Exposition prix énergie. Exécution du plan de transition à risque. Régulation.",
+    transmission: "Bon pour le revenu. Dividende élevé mais dette à surveiller.",
+    catalyseurs: ["Renouvelables", "Transition énergétique", "Réseaux chaleur"],
+  },
+  {
+    nom: "EssilorLuxottica", ticker: "EL.PA", secteur: "Santé & Pharma",
+    per: 30, dividende: 1.2, roe: 9, dette: 2.0, perf1an: "+12%", perf5ans: "+62%",
+    capi: "95 Mds€", score45: 8.0, scoreTransmission: 4,
+    verdict: "ACHETER",
+    moat: "Quasi-monopole mondial verres correcteurs + montures. Ray-Ban, Oakley, Varilux. Double monopole sur toute la chaîne optique.",
+    these: "Épidémie mondiale de myopie = marché en croissance structurelle. Ray-Ban Stories / IA = innovation. Pricing power exceptionnel. Vieillissement = plus de porteurs de lunettes.",
+    risques: "Valorisation élevée. Exécution fusion Essilor/Luxottica encore en cours.",
+    transmission: "Très bien. Croissance visible, moat exceptionnel, dividende croissant.",
+    catalyseurs: ["Myopie mondiale", "Ray-Ban IA", "Vieillissement", "Asie"],
+  },
+  {
+    nom: "Hermès", ticker: "RMS.PA", secteur: "Luxe",
+    per: 50, dividende: 0.8, roe: 37, dette: -1.2, perf1an: "+4%", perf5ans: "+155%",
+    capi: "200 Mds€", score45: 9.0, scoreTransmission: 4,
+    verdict: "ACHETER",
+    moat: "Le moat le plus puissant du CAC 40. Rareté organisée. Liste d'attente Birkin. Prix jamais baissés en 90 ans. Famille contrôle 66%.",
+    these: "La seule entreprise du luxe immunisée contre les cycles. +5% de prix chaque année sans perdre un client. ROE 37% sans dette. Résistance totale à la crise luxe 2024 quand LVMH et Kering souffrent.",
+    risques: "Valorisation extrême (PER 50). Point d'entrée difficile. Risque succession familiale très long terme.",
+    transmission: "Excellent actif à transmettre. Appréciation quasi-garantie long terme mais dividende faible.",
+    catalyseurs: ["Rareté structurelle", "Clientèle UHNW", "Résistance cycles"],
+  },
+  {
+    nom: "Kering", ticker: "KER.PA", secteur: "Luxe",
+    per: 14, dividende: 4.2, roe: 18, dette: 2.6, perf1an: "-38%", perf5ans: "-52%",
+    capi: "28 Mds€", score45: 6.0, scoreTransmission: 3,
+    verdict: "SURVEILLER",
+    moat: "Portefeuille de maisons iconiques (Gucci, YSL, Bottega). Mais moat bien inférieur à Hermès.",
+    these: "Décote massive vs valeur intrinsèque des marques. Gucci en pleine refonte créative. PER bas pour un groupe luxe. Potentiel rebond significatif si Gucci retrouve son souffle.",
+    risques: "Dépendance Gucci (55% EBITDA). Gucci en crise créative depuis 3 ans. Chine ralentissement. Exécution incertaine.",
+    transmission: "Risqué. Attendre la stabilisation avant d'y investir dans une logique transmission.",
+    catalyseurs: ["Renouveau Gucci", "Rebond Chine luxe", "Acquisitions"],
+  },
+  {
+    nom: "L'Oréal", ticker: "OR.PA", secteur: "Conso & Distrib",
+    per: 28, dividende: 2.1, roe: 19, dette: -0.5, perf1an: "-10%", perf5ans: "+58%",
+    capi: "180 Mds€", score45: 8.5, scoreTransmission: 5,
+    verdict: "ACHETER",
+    moat: "N°1 mondial beauté incontesté. 36 marques mondiales. R&D imbattable. Distribution omnicanal. Nestlé actionnaire stabilisateur.",
+    these: "Beauté = secteur le plus résilient de la conso (Lipstick Effect). Classe moyenne mondiale en explosion = croissance structurelle. IA dermatologie. Rachat CeraVe masterclass. Trésorerie nette positive.",
+    risques: "Valorisation élevée. Ralentissement luxe beauté Chine 2024. Concurrence indie brands.",
+    transmission: "Excellent. Dividende croissant, croissance visible, marque immortelle. Valeur de père de famille premium.",
+    catalyseurs: ["Beauté Asie", "Dermo-cosmétique", "IA beauté personnalisée"],
+  },
+  {
+    nom: "Legrand", ticker: "LR.PA", secteur: "Industrie",
+    per: 25, dividende: 2.0, roe: 16, dette: 2.2, perf1an: "+8%", perf5ans: "+45%",
+    capi: "22 Mds€", score45: 7.5, scoreTransmission: 4,
+    verdict: "ACHETER",
+    moat: "Leader mondial infrastructures électriques bâtiments. Switching cost très élevé (une fois installé, on ne change pas). 180 pays.",
+    these: "Data centers = carburant de croissance (alimentation électrique). Rénovation énergétique bâtiments EU. Électrification = tendance 20 ans. Acquisitions disciplinées régulières.",
+    risques: "Exposition construction (cyclique). Concurrence sur certains segments.",
+    transmission: "Bon. Dividende régulier, croissance prévisible, business peu sexy mais ultra-solide.",
+    catalyseurs: ["Data centers", "Rénovation EU", "Électrification"],
+  },
+  {
+    nom: "LVMH", ticker: "MC.PA", secteur: "Luxe",
+    per: 21, dividende: 2.2, roe: 22, dette: 2.0, perf1an: "-15%", perf5ans: "+82%",
+    capi: "310 Mds€", score45: 8.0, scoreTransmission: 5,
+    verdict: "ACHETER",
+    moat: "Empire unique : 75 maisons. Diversification parfaite entre modes, vins, horlogerie, cosmétiques. Bernault = génie de l'allocation capital.",
+    these: "Consolidateur permanent du luxe. Pause 2024 = opportunité historique sur un actif premium. Exposition Chine qui se normalisera. Dividende croissant. Rachat d'actions.",
+    risques: "Exposition Chine 30% CA. Ralentissement luxe accessible. Succession Bernard Arnault (très long terme).",
+    transmission: "Référence absolue pour la transmission. Solidité, dividende, marque éternelle.",
+    catalyseurs: ["Rebond Chine", "Acquisition", "Voyages & expériences luxe"],
+  },
+  {
+    nom: "Michelin", ticker: "ML.PA", secteur: "Industrie",
+    per: 10, dividende: 3.8, roe: 13, dette: 1.8, perf1an: "+5%", perf5ans: "+28%",
+    capi: "20 Mds€", score45: 6.5, scoreTransmission: 4,
+    verdict: "SURVEILLER",
+    moat: "Leader mondial pneumatiques premium. Marque = qualité mondiale. Économies d'échelle massives.",
+    these: "Valorisation basse. Dividende solide. Transition vers pneus VE et matériaux durables. Mais exposition automobile cyclique et menace long terme si mobilité change.",
+    risques: "VE = moins d'usure pneus théoriquement. Concurrence asiatique (prix). Cycles automobile.",
+    transmission: "Moyen. Dividende correct mais dynamique long terme incertaine.",
+    catalyseurs: ["Pneus VE premium", "Matériaux durables", "Services mobilité"],
+  },
+  {
+    nom: "Orange", ticker: "ORA.PA", secteur: "Télécom & Médias",
+    per: 12, dividende: 7.1, roe: 8, dette: 4.2, perf1an: "+8%", perf5ans: "-18%",
+    capi: "22 Mds€", score45: 5.0, scoreTransmission: 3,
+    verdict: "SURVEILLER",
+    moat: "Réseau infrastructure critique France + Afrique. Réseau cuivre/fibre national. Régulation protège les acteurs établis.",
+    these: "Dividende très élevé mais dette massive. Afrique = seul vrai relais de croissance. FTTH France = investissement qui paiera. Stabilité réglementaire.",
+    risques: "Dette très élevée (4.2x). Guerre des prix télécom France. Faible croissance structurelle. Cannibalisation fixe/mobile.",
+    transmission: "Dividende attrayant mais dette = risque de coupe. Pas idéal.",
+    catalyseurs: ["Afrique subsaharienne", "FTTH", "B2B entreprises"],
+  },
+  {
+    nom: "Pernod Ricard", ticker: "RI.PA", secteur: "Conso & Distrib",
+    per: 17, dividende: 3.5, roe: 10, dette: 3.2, perf1an: "-28%", perf5ans: "+8%",
+    capi: "28 Mds€", score45: 7.0, scoreTransmission: 4,
+    verdict: "SURVEILLER",
+    moat: "Portfolio de marques premium mondiales (Absolut, Jameson, Martell, Ballantine's). Distribution mondiale inégalée.",
+    these: "Recul brutal 2024 = opportunité. Jameson = croissance structurelle mondiale du whisky. Spirits premiumisation tendance long terme. Exposition Chine (Martell) qui se normalisera.",
+    risques: "Chine faible (cognac en crise). Inde protectionnisme. GLP-1 (Ozempic) = réduction alcool ?",
+    transmission: "Bon si entrée au bon niveau. Dividende solide, marques éternelles.",
+    catalyseurs: ["Rebond Chine cognac", "Whisky mondial", "Premiumisation"],
+  },
+  {
+    nom: "Publicis", ticker: "PUB.PA", secteur: "Télécom & Médias",
+    per: 13, dividende: 2.8, roe: 18, dette: 1.2, perf1an: "+28%", perf5ans: "+152%",
+    capi: "24 Mds€", score45: 7.5, scoreTransmission: 4,
+    verdict: "ACHETER",
+    moat: "Transformation réussie vers data/IA/tech. Epsilon = actif unique. 1ère agence mondiale data-driven.",
+    these: "La grande surprise du CAC depuis 5 ans. Transformation Lévy = génie. Epsilon (data) = moat que les concurrents ne peuvent pas copier. IA = accélérateur, pas menace. PER raisonnable pour la qualité.",
+    risques: "Dépendance budgets publicitaires (cyclique). Enjeux géopolitiques USA (gros marché).",
+    transmission: "Bon. Performance, dividende, transformation réussie.",
+    catalyseurs: ["IA publicité", "Epsilon data", "USA croissance"],
+  },
+  {
+    nom: "Safran", ticker: "SAF.PA", secteur: "Défense & Aéro",
+    per: 30, dividende: 1.0, roe: 28, dette: 0.5, perf1an: "+18%", perf5ans: "+142%",
+    capi: "72 Mds€", score45: 9.0, scoreTransmission: 3,
+    verdict: "ACHETER",
+    moat: "Monopole de fait sur moteurs LEAP (équipe CFM avec GE). Toute l'aviation civile mondiale passe par leurs moteurs. MRO = revenus récurrents 30 ans par avion.",
+    these: "Le meilleur titre industriel du CAC 40 selon de nombreux experts. Carnet de commandes 15 ans. MRO (maintenance) = rente parfaite. Chaque LEAP vendu = 30 ans de maintenance captive. ROE 28% = excellence opérationnelle.",
+    risques: "Montée en cadence complexe. Dépendance supply chain. Valorisation élevée.",
+    transmission: "Très bon pour la plus-value. Dividende faible mais appréciation majeure à attendre.",
+    catalyseurs: ["LEAP demand", "MRO aftermarket", "Défense EU", "Aviation Asie"],
+  },
+  {
+    nom: "Saint-Gobain", ticker: "SGO.PA", secteur: "Matériaux",
+    per: 11, dividende: 3.2, roe: 12, dette: 1.9, perf1an: "+22%", perf5ans: "+125%",
+    capi: "30 Mds€", score45: 7.5, scoreTransmission: 4,
+    verdict: "ACHETER",
+    moat: "Leader mondial matériaux construction légère haute performance. Transformation réussie vers rénovation énergétique.",
+    these: "La grande transformation réussie : de conglomérat en déclin à pure player rénovation. Bénéficiaire direct RE2020 et rénovation thermique EU obligatoire. Valorisation encore raisonnable malgré +125% en 5 ans.",
+    risques: "Cyclicité construction. Ralentissement immobilier EU pèse.",
+    transmission: "Bon. Dividende solide, thèse structurelle rénovation énergétique 20 ans.",
+    catalyseurs: ["RE2020", "Rénovation EU", "Construction légère"],
+  },
+  {
+    nom: "Sanofi", ticker: "SAN.PA", secteur: "Santé & Pharma",
+    per: 14, dividende: 3.8, roe: 11, dette: 1.8, perf1an: "-5%", perf5ans: "+12%",
+    capi: "110 Mds€", score45: 7.5, scoreTransmission: 5,
+    verdict: "ACHETER",
+    moat: "Leadership mondial en immunologie et vaccins (Dupixent, Beyfortus). Pipeline solide. Sanofi Pasteur = vaccins indispensables.",
+    these: "Dupixent = blockbuster multi-milliards en croissance forte. Beyfortus (RSV nourrissons) = lancement remarquable. Valorisation basse pour un pharma de qualité. Dividende croissant depuis 30 ans.",
+    risques: "Falaise brevet sur certains produits. R&D = paris risqués par nature. Concurrence biosimilaires.",
+    transmission: "Excellent. Dividende régulier depuis 30 ans, secteur défensif, Dupixent visibilité 10 ans.",
+    catalyseurs: ["Dupixent ARO", "Beyfortus", "Immunologie pipeline"],
+  },
+  {
+    nom: "Schneider Electric", ticker: "SU.PA", secteur: "Tech & Logiciel",
+    per: 30, dividende: 1.6, roe: 18, dette: 1.5, perf1an: "+20%", perf5ans: "+192%",
+    capi: "115 Mds€", score45: 9.5, scoreTransmission: 4,
+    verdict: "ACHETER",
+    moat: "Leader mondial gestion énergie et automatisation. EcoStruxure = plateforme IoT propriétaire. Data centers + rénovation + industrie = 3 moteurs simultanés.",
+    these: "La meilleure action française de la décennie passée et probablement à venir. 3 méga-tendances simultanées : électrification mondiale, data centers (IA = consommation électrique ×10), rénovation énergétique. Exécution irréprochable de la direction.",
+    risques: "Valorisation élevée. Exposition cycles industriels. Concurrence ABB, Siemens.",
+    transmission: "Très bon. Croissance visible, dividende en hausse, thèse structurelle béton.",
+    catalyseurs: ["Data centers IA", "Électrification", "Rénovation EU", "Industrie 4.0"],
+  },
+  {
+    nom: "Société Générale", ticker: "GLE.PA", secteur: "Banque & Assurance",
+    per: 6, dividende: 7.5, roe: 7, dette: null, perf1an: "+38%", perf5ans: "-8%",
+    capi: "22 Mds€", score45: 5.5, scoreTransmission: 3,
+    verdict: "SURVEILLER",
+    moat: "Présence internationale. CIB reconnu. Mais modèle fragilisé vs pairs.",
+    these: "La banque la plus décotée d'Europe. Rebond spectaculaire en cours. Nouveau management (Krupa) = restructuration sérieuse. Si exécution réussie = fort potentiel de rerating.",
+    risques: "Historique de scandales (Kerviel, bonus, Rosbank). Modèle retail France sous pression. Exécution plan incertaine.",
+    transmission: "Risqué. Dividende élevé mais cyclicité et historique difficile.",
+    catalyseurs: ["Plan Krupa", "Rerating", "Cessions actifs"],
+  },
+  {
+    nom: "STMicroelectronics", ticker: "STM.PA", secteur: "Tech & Logiciel",
+    per: 14, dividende: 0.8, roe: 12, dette: -1.0, perf1an: "-48%", perf5ans: "+28%",
+    capi: "22 Mds€", score45: 7.5, scoreTransmission: 2,
+    verdict: "SURVEILLER",
+    moat: "Leader européen semi-conducteurs. SiC (carbure de silicium) = composant clé VE. Trésorerie nette.",
+    these: "Cycle semi-conducteurs en bas de cycle = opportunité historique. SiC = composant incontournable des VE et chargeurs. Valorisation revenue à des niveaux raisonnables après -48%. Trésorerie nette = solidité.",
+    risques: "Cycle semi-conducteurs très volatil. VE ralentissement à court terme. Concurrence asiatique SiC (Onsemi, Wolfspeed).",
+    transmission: "Déconseillé pour transmission — trop volatile. Pure valeur de croissance cyclique.",
+    catalyseurs: ["SiC VE rebond", "Fin cycle baissier", "IA edge computing"],
+  },
+  {
+    nom: "Thales", ticker: "HO.PA", secteur: "Défense & Aéro",
+    per: 22, dividende: 1.8, roe: 16, dette: 0.9, perf1an: "+35%", perf5ans: "+148%",
+    capi: "35 Mds€", score45: 9.0, scoreTransmission: 4,
+    verdict: "ACHETER",
+    moat: "Leader mondial systèmes défense, cybersécurité, avionique, spatial. Carnet de commandes multi-années. Client principal : États souverains.",
+    these: "Supercycle défense mondial initié en 2022 = au moins 10 ans. OTAN 2% PIB = flux massifs. Cybersécurité = croissance exponentielle. Spatial (OneWeb). Carnet record. Prix = États, donc pas de risque de défaut client.",
+    risques: "Cycles longs budgets gouvernementaux. Dépendance commandes publiques. Exposition export.",
+    transmission: "Très bon. Dividende en hausse, carnet de commandes visible, thèse géopolitique durable.",
+    catalyseurs: ["Réarmement EU", "Cybersécurité", "Spatial", "OTAN 2%"],
+  },
+  {
+    nom: "TotalEnergies", ticker: "TTE.PA", secteur: "Énergie",
+    per: 9, dividende: 5.3, roe: 14, dette: 1.2, perf1an: "+2%", perf5ans: "+45%",
+    capi: "140 Mds€", score45: 7.5, scoreTransmission: 5,
+    verdict: "ACHETER",
+    moat: "Portefeuille actifs diversifié (pétrole, gaz, GNL, renouvelables). Transition la plus avancée du secteur. Bilan ultra-solide.",
+    these: "Le meilleur major pétrolier mondial selon de nombreux analystes. PER 9 = décote massive. Dividende 5%+ en croissance. Rachat d'actions massifs. Transition énergétique gérée intelligemment (GNL = pont). Bilan = forteresse.",
+    risques: "Prix pétrole. Risque réglementaire ESG. Transition à financer. Désinvestissement ESG des institutionnels.",
+    transmission: "Excellent. Dividende élevé et croissant, bilan solide, thèse énergie encore 20 ans.",
+    catalyseurs: ["GNL mondial", "Renouvelables", "Rachats actions", "Afrique offshore"],
+  },
+  {
+    nom: "Veolia", ticker: "VIE.PA", secteur: "Énergie",
+    per: 14, dividende: 4.2, roe: 10, dette: 3.5, perf1an: "+12%", perf5ans: "+22%",
+    capi: "18 Mds€", score45: 6.5, scoreTransmission: 4,
+    verdict: "SURVEILLER",
+    moat: "Leader mondial services environnementaux (eau, déchets, énergie). Contrats longs avec collectivités.",
+    these: "Post-Suez acquisition = leader mondial incontesté. Eau = ressource critique du 21e siècle. Contrats régulés = visibilité maximale. Dividende solide.",
+    risques: "Dette élevée post-acquisition. Exposition collectivités (risque impayés). Régulation.",
+    transmission: "Correct. Dividende stable, business défensif, mais dette à surveiller.",
+    catalyseurs: ["Crise eau mondiale", "Économie circulaire", "Désendettement"],
+  },
+  {
+    nom: "Vinci", ticker: "DG.PA", secteur: "Industrie",
+    per: 14, dividende: 3.5, roe: 15, dette: 2.2, perf1an: "+10%", perf5ans: "+52%",
+    capi: "60 Mds€", score45: 8.0, scoreTransmission: 5,
+    verdict: "ACHETER",
+    moat: "Concessionnaire d'autoroutes et aéroports (revenus récurrents 50 ans). Construction mondiale. Double modèle = récurrent + cyclique.",
+    these: "Le modèle parfait pour un investisseur long terme. Concessions = rente prévisible sur 40 ans. Aéroports = croissance trafic structurelle. Construction = croissance. Dividende en hausse depuis 20 ans. Décorrélé des crises.",
+    risques: "Exposition infrastructures publiques (risque politique). Dette des concessions.",
+    transmission: "Excellent. Valeur de père de famille. Rente concessions = dividende quasi-garanti.",
+    catalyseurs: ["Trafic aérien", "Autoroutes", "Grands travaux EU", "Aéroports Asie"],
+  },
+  {
+    nom: "Worldline", ticker: "WLN.PA", secteur: "Tech & Logiciel",
+    per: 8, dividende: 0.0, roe: -5, dette: 2.8, perf1an: "-52%", perf5ans: "-85%",
+    capi: "3 Mds€", score45: 3.5, scoreTransmission: 1,
+    verdict: "ÉVITER",
+    moat: "Technologie de paiement mais compétition féroce. Moat en érosion rapide.",
+    these: "Décote extrême qui peut attirer des spéculateurs. Mais...",
+    risques: "Destruction de valeur massive et continue. Concurrence Stripe, Adyen, Visa. Management ayant perdu la confiance du marché. Réductions de guidance répétées. Éviter absolument en PEA long terme.",
+    transmission: "ÉVITER absolument pour la transmission. Valeur en destruction.",
+    catalyseurs: ["Hypothétique retournement", "Acquisition (seul espoir)"],
+  },
+  {
+    nom: "Accor", ticker: "AC.PA", secteur: "Conso & Distrib",
+    per: 16, dividende: 2.0, roe: 12, dette: 3.1, perf1an: "+15%", perf5ans: "+32%",
+    capi: "9 Mds€", score45: 6.5, scoreTransmission: 3,
+    verdict: "SURVEILLER",
+    moat: "Asset-light model. 5 800 hôtels, 110 pays. Marques reconnues (Ibis, Novotel, Sofitel, Raffles).",
+    these: "Transformation asset-light réussie. Tourisme mondial en forte croissance post-COVID. Programme fidélité ALL = actif digital. Valorisation raisonnable.",
+    risques: "Exposition cycles économiques. Dette. Concurrence Airbnb sur certains segments.",
+    transmission: "Moyen. Intéressant si tourisme structurellement haussier.",
+    catalyseurs: ["Tourisme mondial", "Asie Pacifique", "Lifestyle hôtels"],
+  },
+  {
+    nom: "ArcelorMittal", ticker: "MT.PA", secteur: "Matériaux",
+    per: 10, dividende: 1.5, roe: 6, dette: 0.8, perf1an: "-22%", perf5ans: "-12%",
+    capi: "18 Mds€", score45: 4.5, scoreTransmission: 2,
+    verdict: "ÉVITER",
+    moat: "Taille massive mais acier = commodité. Pas de pricing power réel.",
+    these: "Décote valeur. Bilan amélioré. Rachat d'actions. Mais...",
+    risques: "Concurrence acier chinois subventionné. Cycle très défavorable. Décarbonation coûteuse. Faible ROIC structurel. Pas pour l'investisseur long terme.",
+    transmission: "Non recommandé. Cyclicité extrême incompatible avec logique transmission.",
+    catalyseurs: ["Acier vert", "Infrastructure EU", "Rebond construction"],
+  },
+  {
+    nom: "Bouygues", ticker: "EN.PA", secteur: "Industrie",
+    per: 12, dividende: 5.1, roe: 9, dette: 2.5, perf1an: "+8%", perf5ans: "+18%",
+    capi: "12 Mds€", score45: 6.0, scoreTransmission: 4,
+    verdict: "SURVEILLER",
+    moat: "Conglomérat diversifié (construction, télécom, médias TF1). Diversification naturelle.",
+    these: "Dividende élevé et stable. Bouygues Telecom en croissance solide. Construction grands projets. TF1 en transformation. Famille contrôle = vision long terme.",
+    risques: "Conglomérat = décote. Construction cyclique. TF1 = pression structurelle.",
+    transmission: "Bon pour le revenu. Dividende stable, famille actionnaire = sécurité.",
+    catalyseurs: ["Bouygues Telecom", "Grands projets EU", "TF1 digital"],
+  },
+  {
+    nom: "Renault", ticker: "RNO.PA", secteur: "Industrie",
+    per: 4, dividende: 4.0, roe: 14, dette: null, perf1an: "-22%", perf5ans: "+8%",
+    capi: "9 Mds€", score45: 5.5, scoreTransmission: 2,
+    verdict: "SURVEILLER",
+    moat: "Alliance Renault-Nissan-Mitsubishi. Ampere (VE) = pari stratégique. Dacia = croissance.",
+    these: "PER dérisoire. Dacia = vrai succès. Horse (moteurs thermiques) rentable. Décote massive vs valeur réelle. Mais l'automobile reste un secteur difficile.",
+    risques: "Transition VE incertaine. Concurrence chinoise BYD. Alliance Nissan fragilisée. Capital intensif.",
+    transmission: "Risqué. Automobile = secteur en disruption. Pas idéal pour transmission.",
+    catalyseurs: ["Dacia croissance", "Ampere VE", "Réduction coûts"],
+  },
+  {
+    nom: "Stellantis", ticker: "STLAM.PA", secteur: "Industrie",
+    per: 4, dividende: 8.0, roe: 17, dette: -4.0, perf1an: "-45%", perf5ans: "+22%",
+    capi: "30 Mds€", score45: 5.0, scoreTransmission: 2,
+    verdict: "SURVEILLER",
+    moat: "14 marques (Peugeot, Fiat, Jeep, Ram, Alfa Romeo). Trésorerie nette massive. Multi-marques = diversification.",
+    these: "PER 4 = valorisation absurde si la thèse tient. Trésorerie nette de 20 Mds€. Dividende colossal. Mais crise de croissance profonde en 2024 avec départ Tavares.",
+    risques: "Perte de parts de marché USA et EU. Nouveau CEO incertain. Transition VE en retard. Concurrence chinoise.",
+    transmission: "Risqué malgré dividende. Automobile en disruption = pas pour transmission.",
+    catalyseurs: ["Nouveau CEO stratégie", "Rebond USA", "VE abordable"],
+  },
+  {
+    nom: "Teleperformance", ticker: "TEP.PA", secteur: "Télécom & Médias",
+    per: 8, dividende: 4.2, roe: 20, dette: 2.8, perf1an: "-12%", perf5ans: "-68%",
+    capi: "7 Mds€", score45: 4.0, scoreTransmission: 2,
+    verdict: "ÉVITER",
+    moat: "Leader mondial BPO. Mais moat complètement détruit par l'IA.",
+    these: "Décote massive. Dividende élevé. Mais...",
+    risques: "IA générative détruit leur business model (call centers). ChatGPT fait en secondes ce que 500 000 employés font. L'IA est existentiellement menaçante pour Teleperformance. Éviter.",
+    transmission: "Non. Business model en fin de vie partielle.",
+    catalyseurs: ["Reconversion IA (peu probable à court terme)"],
+  },
+  {
+    nom: "Unibail-Rodamco", ticker: "URW.PA", secteur: "Matériaux",
+    per: 11, dividende: 5.8, roe: 6, dette: 8.5, perf1an: "+22%", perf5ans: "-48%",
+    capi: "12 Mds€", score45: 5.5, scoreTransmission: 2,
+    verdict: "ÉVITER",
+    moat: "Meilleurs centres commerciaux EU (Les 4 Temps, Forum des Halles). Actifs premium irremplaçables.",
+    these: "Rebond post-COVID. Actifs premium résistants. Mais dette écrasante (8.5x EBITDA) = risque systémique.",
+    risques: "Dette colossale. E-commerce pression structurelle. Taux hauts = refinancement coûteux. Pas adapté au PEA long terme selon moi.",
+    transmission: "Non recommandé. Dette trop élevée pour un investissement de transmission.",
+    catalyseurs: ["Désendettement", "Taux baisse", "Expérientiel shopping"],
+  },
+  {
+    nom: "Eurofins Scientific", ticker: "ERF.PA", secteur: "Santé & Pharma",
+    per: 24, dividende: 0.8, roe: 9, dette: 3.2, perf1an: "-15%", perf5ans: "+38%",
+    capi: "13 Mds€", score45: 7.0, scoreTransmission: 3,
+    verdict: "SURVEILLER",
+    moat: "Leader mondial tests et analyses (aliments, pharma, environnement). Réseau de 900 labos. Rollup discipliné.",
+    these: "COVID a révélé l'importance stratégique des labos d'analyse. Sécurité alimentaire, pharma, environnement = marchés réglementés en croissance. Modèle de rollup efficace.",
+    risques: "Dette post-acquisitions. Normalisation post-COVID. Gouvernance questionnée.",
+    transmission: "Moyen. Croissance visible mais dette et gouvernance à surveiller.",
+    catalyseurs: ["Sécurité alimentaire", "Tests environnement", "Pharma CRO"],
+  },
+];
+
+function ScoreBar({ score, max = 10, color }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <div style={{ flex: 1, height: 6, background: C.border, borderRadius: 3 }}>
+        <div style={{ width: `${(score / max) * 100}%`, height: "100%", background: color, borderRadius: 3, transition: "width 0.5s" }} />
+      </div>
+      <span style={{ fontFamily: "monospace", fontSize: 13, fontWeight: 700, color, minWidth: 28 }}>{score}</span>
+    </div>
+  );
+}
+
+function Tag({ children, color, bg }) {
+  return (
+    <span style={{ fontSize: 10, fontFamily: "monospace", padding: "2px 7px", borderRadius: 3, color, background: bg, letterSpacing: 1, fontWeight: 700 }}>
+      {children}
+    </span>
+  );
+}
+
+function StarTransmission({ score }) {
+  return (
+    <div style={{ display: "flex", gap: 2 }}>
+      {[1,2,3,4,5].map(i => (
+        <span key={i} style={{ fontSize: 12, color: i <= score ? C.gold : C.border }}>★</span>
+      ))}
+    </div>
+  );
+}
+
+export default function CAC40Analyse() {
+  const [search, setSearch] = useState("");
+  const [secteur, setSecteur] = useState("Tous");
+  const [sortBy, setSortBy] = useState("score45");
+  const [verdictFilter, setVerdictFilter] = useState("Tous");
+  const [selected, setSelected] = useState(null);
+  const [view, setView] = useState("grid");
+
+  const filtered = useMemo(() => {
+    let data = [...cac40];
+    if (search) data = data.filter(c => c.nom.toLowerCase().includes(search.toLowerCase()) || c.secteur.toLowerCase().includes(search.toLowerCase()));
+    if (secteur !== "Tous") data = data.filter(c => c.secteur === secteur);
+    if (verdictFilter !== "Tous") data = data.filter(c => c.verdict === verdictFilter);
+    data.sort((a, b) => {
+      if (sortBy === "score45") return b.score45 - a.score45;
+      if (sortBy === "scoreTransmission") return b.scoreTransmission - a.scoreTransmission;
+      if (sortBy === "dividende") return b.dividende - a.dividende;
+      if (sortBy === "nom") return a.nom.localeCompare(b.nom);
+      return 0;
+    });
+    return data;
+  }, [search, secteur, sortBy, verdictFilter]);
+
+  const stats = useMemo(() => ({
+    acheter: cac40.filter(c => c.verdict === "ACHETER").length,
+    surveiller: cac40.filter(c => c.verdict === "SURVEILLER").length,
+    eviter: cac40.filter(c => c.verdict === "ÉVITER").length,
+  }), []);
+
+  const sel = selected !== null ? cac40.find(c => c.nom === selected) : null;
+
+  return (
+    <div style={{ background: C.bg, minHeight: "100vh", color: C.text, fontFamily: "'Palatino Linotype', 'Book Antiqua', Georgia, serif" }}>
+      {/* Header */}
+      <div style={{ background: `linear-gradient(180deg, #0C1018 0%, ${C.bg} 100%)`, borderBottom: `1px solid ${C.border}`, padding: "24px 28px 18px" }}>
+        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16 }}>
+            <div>
+              <div style={{ fontFamily: "monospace", fontSize: 10, letterSpacing: 4, color: C.goldDim, marginBottom: 6 }}>ANALYSE FONDAMENTALE · HORIZON 4-5 ANS</div>
+              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: -0.5 }}>CAC 40 — Analyse Complète</h1>
+              <p style={{ margin: "5px 0 0", color: C.sub, fontSize: 13 }}>
+                {cac40.length} entreprises analysées · PEA éligibles · Thèse d'investissement + score transmission
+              </p>
+            </div>
+            <div style={{ display: "flex", gap: 10 }}>
+              {[
+                { label: "ACHETER", count: stats.acheter, color: C.green, bg: C.greenDim },
+                { label: "SURVEILLER", count: stats.surveiller, color: C.gold, bg: "#2A1F00" },
+                { label: "ÉVITER", count: stats.eviter, color: C.red, bg: C.redDim },
+              ].map(s => (
+                <div key={s.label} style={{ padding: "10px 16px", background: s.bg, borderRadius: 8, textAlign: "center", border: `1px solid ${s.color}22` }}>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: s.color, fontFamily: "monospace" }}>{s.count}</div>
+                  <div style={{ fontSize: 9, color: s.color, letterSpacing: 2, fontFamily: "monospace" }}>{s.label}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: "12px 28px" }}>
+        <div style={{ maxWidth: 1100, margin: "0 auto", display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Rechercher..."
+            style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "7px 12px", color: C.text, fontSize: 13, fontFamily: "monospace", width: 160, outline: "none" }}
+          />
+          <select value={secteur} onChange={e => setSecteur(e.target.value)}
+            style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "7px 10px", color: C.text, fontSize: 12, fontFamily: "monospace", cursor: "pointer", outline: "none" }}>
+            {SECTEURS.map(s => <option key={s}>{s}</option>)}
+          </select>
+          <select value={verdictFilter} onChange={e => setVerdictFilter(e.target.value)}
+            style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "7px 10px", color: C.text, fontSize: 12, fontFamily: "monospace", cursor: "pointer", outline: "none" }}>
+            {["Tous", "ACHETER", "SURVEILLER", "ÉVITER"].map(v => <option key={v}>{v}</option>)}
+          </select>
+          <select value={sortBy} onChange={e => setSortBy(e.target.value)}
+            style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 6, padding: "7px 10px", color: C.text, fontSize: 12, fontFamily: "monospace", cursor: "pointer", outline: "none" }}>
+            <option value="score45">Trier : Score 4-5 ans</option>
+            <option value="scoreTransmission">Trier : Transmission</option>
+            <option value="dividende">Trier : Dividende</option>
+            <option value="nom">Trier : Nom</option>
+          </select>
+          <span style={{ marginLeft: "auto", color: C.dim, fontSize: 12, fontFamily: "monospace" }}>{filtered.length} résultats</span>
+        </div>
+      </div>
+
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 28px", display: "grid", gridTemplateColumns: sel ? "1fr 380px" : "1fr", gap: 16, alignItems: "start" }}>
+        {/* List */}
+        <div style={{ display: "grid", gap: 8 }}>
+          {filtered.map((c) => {
+            const v = VERDICTS[c.verdict];
+            const isOpen = selected === c.nom;
+            return (
+              <div key={c.nom}
+                onClick={() => setSelected(isOpen ? null : c.nom)}
+                style={{
+                  background: isOpen ? C.card : C.surface,
+                  border: `1px solid ${isOpen ? v.color + "60" : C.border}`,
+                  borderRadius: 10,
+                  padding: "14px 18px",
+                  cursor: "pointer",
+                  transition: "all 0.15s",
+                }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  {/* Verdict badge */}
+                  <div style={{ width: 6, height: 36, borderRadius: 3, background: v.color, flexShrink: 0 }} />
+
+                  {/* Nom + Ticker */}
+                  <div style={{ flex: "0 0 auto", minWidth: 160 }}>
+                    <div style={{ fontWeight: 700, fontSize: 15 }}>{c.nom}</div>
+                    <div style={{ fontFamily: "monospace", fontSize: 11, color: C.dim, marginTop: 1 }}>{c.ticker} · {c.capi}</div>
+                  </div>
+
+                  {/* Secteur */}
+                  <div style={{ flex: "0 0 auto" }}>
+                    <Tag color={C.sub} bg={C.border}>{c.secteur}</Tag>
+                  </div>
+
+                  {/* Métriques */}
+                  <div style={{ display: "flex", gap: 18, marginLeft: "auto", flexWrap: "wrap" }}>
+                    <MetricMini label="PER" value={c.per || "—"} tipId="PER" />
+                    <MetricMini label="Divid." value={`${c.dividende}%`} color={c.dividende >= 4 ? C.green : C.text} tipId="Divid." />
+                    <MetricMini label="1 an" value={c.perf1an} color={c.perf1an?.startsWith("+") ? C.green : C.red} tipId="1 an" />
+                    <MetricMini label="5 ans" value={c.perf5ans} color={c.perf5ans?.startsWith("+") ? C.green : C.red} tipId="5 ans" />
+                    <Tooltip id="4-5 ANS">
+                      <div style={{ minWidth: 70, cursor: "help" }}>
+                        <div style={{ fontSize: 10, color: C.dim, fontFamily: "monospace", marginBottom: 3, display: "flex", alignItems: "center", gap: 3 }}>4-5 ANS <span style={{ color: C.goldDim }}>?</span></div>
+                        <ScoreBar score={c.score45} max={10} color={v.color} />
+                      </div>
+                    </Tooltip>
+                    <Tooltip id="TRANSM.">
+                      <div style={{ minWidth: 60, cursor: "help" }}>
+                        <div style={{ fontSize: 10, color: C.dim, fontFamily: "monospace", marginBottom: 3, display: "flex", alignItems: "center", gap: 3 }}>TRANSM. <span style={{ color: C.goldDim }}>?</span></div>
+                        <StarTransmission score={c.scoreTransmission} />
+                      </div>
+                    </Tooltip>
+                    <Tooltip id="verdict">
+                      <div style={{ cursor: "help" }}>
+                        <Tag color={v.color} bg={v.bg}>{v.icon} {c.verdict}</Tag>
+                      </div>
+                    </Tooltip>
+                  </div>
+                </div>
+
+                {/* Moat preview */}
+                {!sel && (
+                  <div style={{ marginTop: 8, marginLeft: 18, fontSize: 12, color: C.dim, lineHeight: 1.5 }}>
+                    🏰 {c.moat.substring(0, 90)}{c.moat.length > 90 ? "..." : ""}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Detail panel */}
+        {sel && (
+          <div style={{ position: "sticky", top: 20 }}>
+            <div style={{ background: C.card, border: `1px solid ${VERDICTS[sel.verdict].color}40`, borderRadius: 12, overflow: "hidden" }}>
+              {/* Header detail */}
+              <div style={{ padding: "18px 20px", background: `linear-gradient(135deg, ${VERDICTS[sel.verdict].color}15, transparent)`, borderBottom: `1px solid ${C.border}` }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                  <div>
+                    <div style={{ fontSize: 20, fontWeight: 800 }}>{sel.nom}</div>
+                    <div style={{ fontFamily: "monospace", fontSize: 11, color: C.dim, marginTop: 2 }}>{sel.ticker} · {sel.capi}</div>
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
+                    <Tag color={VERDICTS[sel.verdict].color} bg={VERDICTS[sel.verdict].bg}>{VERDICTS[sel.verdict].icon} {sel.verdict}</Tag>
+                    <button onClick={() => setSelected(null)} style={{ background: "none", border: "none", color: C.dim, cursor: "pointer", fontSize: 18 }}>✕</button>
+                  </div>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 10, marginTop: 14 }}>
+                  {[
+                    { l: "PER", v: sel.per || "—", tipId: "PER" },
+                    { l: "Dividende", v: `${sel.dividende}%`, c: sel.dividende >= 4 ? C.green : C.text, tipId: "Divid." },
+                    { l: "ROE", v: `${sel.roe}%`, tipId: "ROE" },
+                    { l: "Dette/EBITDA", v: sel.dette === null ? "N/A" : sel.dette < 0 ? `Cash net` : `${sel.dette}x`, tipId: "Dette/EBITDA" },
+                  ].map(m => (
+                    <Tooltip key={m.l} id={m.tipId} position="bottom">
+                      <div style={{ background: C.bg, borderRadius: 6, padding: "8px 10px", cursor: "help", width: "100%" }}>
+                        <div style={{ fontSize: 9, color: C.dim, fontFamily: "monospace", letterSpacing: 1, display: "flex", alignItems: "center", gap: 3 }}>
+                          {m.l} <span style={{ color: C.goldDim }}>?</span>
+                        </div>
+                        <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2, color: m.c || C.text, fontFamily: "monospace" }}>{m.v}</div>
+                      </div>
+                    </Tooltip>
+                  ))}
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
+                  <Tooltip id="1 an" position="bottom">
+                    <div style={{ background: C.bg, borderRadius: 6, padding: "8px 10px", cursor: "help", width: "100%" }}>
+                      <div style={{ fontSize: 9, color: C.dim, fontFamily: "monospace", display: "flex", alignItems: "center", gap: 3 }}>PERF 1 AN <span style={{ color: C.goldDim }}>?</span></div>
+                      <div style={{ fontSize: 18, fontWeight: 700, color: sel.perf1an?.startsWith("+") ? C.green : C.red, fontFamily: "monospace" }}>{sel.perf1an}</div>
+                    </div>
+                  </Tooltip>
+                  <Tooltip id="5 ans" position="bottom">
+                    <div style={{ background: C.bg, borderRadius: 6, padding: "8px 10px", cursor: "help", width: "100%" }}>
+                      <div style={{ fontSize: 9, color: C.dim, fontFamily: "monospace", display: "flex", alignItems: "center", gap: 3 }}>PERF 5 ANS <span style={{ color: C.goldDim }}>?</span></div>
+                      <div style={{ fontSize: 18, fontWeight: 700, color: sel.perf5ans?.startsWith("+") ? C.green : C.red, fontFamily: "monospace" }}>{sel.perf5ans}</div>
+                    </div>
+                  </Tooltip>
+                </div>
+
+                <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                  <div>
+                    <div style={{ fontSize: 9, color: C.dim, fontFamily: "monospace", marginBottom: 4 }}>SCORE 4-5 ANS</div>
+                    <ScoreBar score={sel.score45} max={10} color={VERDICTS[sel.verdict].color} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 9, color: C.dim, fontFamily: "monospace", marginBottom: 4 }}>TRANSMISSION</div>
+                    <StarTransmission score={sel.scoreTransmission} />
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ padding: "16px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
+                <Section title="🏰 Moat" color={C.gold} tipId="moat">{sel.moat}</Section>
+                <Section title="📈 Thèse d'investissement" color={C.green} tipId="these">{sel.these}</Section>
+                <Section title="⚠️ Risques" color={C.red} tipId="risques">{sel.risques}</Section>
+                <Section title="🎁 Logique de transmission" color={C.purple} tipId="transmission">{sel.transmission}</Section>
+
+                {sel.catalyseurs && sel.catalyseurs.length > 0 && (
+                  <div>
+                    <Tooltip id="catalyseurs" position="bottom">
+                      <div style={{ fontSize: 10, fontFamily: "monospace", color: C.dim, letterSpacing: 2, marginBottom: 8, cursor: "help", display: "inline-flex", alignItems: "center", gap: 5 }}>
+                        CATALYSEURS <span style={{ color: C.goldDim, background: "#1A1400", borderRadius: 3, padding: "1px 5px" }}>?</span>
+                      </div>
+                    </Tooltip>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {sel.catalyseurs.map((cat, i) => (
+                        <span key={i} style={{ fontSize: 11, padding: "3px 9px", background: C.border, borderRadius: 4, color: C.sub, fontFamily: "monospace" }}>{cat}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Footer disclaimer */}
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "8px 28px 24px" }}>
+        <p style={{ fontSize: 11, color: C.dim, fontFamily: "monospace", lineHeight: 1.7 }}>
+          ⚠️ Analyse indicative — données approximatives à titre éducatif. Les performances passées ne préjugent pas des performances futures. Pas un conseil en investissement. Toujours vérifier les données actuelles avant tout achat.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const TOOLTIPS = {
+  PER: {
+    titre: "PER — Price-Earnings Ratio",
+    definition: "Combien tu paies pour 1 € de bénéfice annuel. Si le PER est 20, tu paies 20 € pour chaque euro de bénéfice généré.",
+    lecture: "< 12 : décote / valeur · 12–20 : juste · 20–30 : prime de croissance · > 30 : très cher",
+    piege: "Un PER bas n'est pas toujours une aubaine. Il peut signaler une entreprise en déclin. Toujours le comparer au secteur.",
+    exemple: "TotalEnergies PER 9 = très peu cher pour sa qualité. Hermès PER 50 = prime justifiée par le moat exceptionnel.",
+    icone: "📊",
+  },
+  "Divid.": {
+    titre: "Dividende — Rendement",
+    definition: "Pourcentage du prix de l'action reversé en cash chaque année. Si tu achètes 100 € d'une action à 5% de dividende, tu reçois 5 € par an.",
+    lecture: "< 2% : faible · 2–4% : correct · > 4% : élevé (à vérifier) · > 7% : suspect",
+    piege: "Un dividende très élevé (> 7%) peut être un piège : l'entreprise distribue trop et risque de couper. Vérifier le payout ratio (% des bénéfices distribués).",
+    exemple: "Air Liquide 2.2% mais en hausse depuis 47 ans = qualité. Orange 7%+ avec dette 4x = risque de coupe.",
+    icone: "💰",
+  },
+  ROE: {
+    titre: "ROE — Return on Equity",
+    definition: "Rentabilité des capitaux propres. Mesure à quel point l'entreprise génère du profit avec l'argent investi par ses actionnaires.",
+    lecture: "< 10% : faible · 10–20% : correct · > 20% : excellente gestion · > 30% : rarissime et remarquable",
+    piege: "Un ROE très élevé peut être artificiel si l'entreprise est très endettée (les dettes gonflent le ROE mécaniquement). Toujours vérifier la dette en parallèle.",
+    exemple: "Hermès ROE 37% sans dette = machine à cash parfaite. Worldline ROE négatif = destruction de valeur.",
+    icone: "⚙️",
+  },
+  "Dette/EBITDA": {
+    titre: "Dette nette / EBITDA",
+    definition: "Niveau d'endettement de l'entreprise. Mesure en combien d'années l'entreprise pourrait rembourser toute sa dette avec son bénéfice brut (EBITDA).",
+    lecture: "Négatif = trésorerie nette (l'entreprise a plus de cash que de dettes) · < 2x : sain · 2–3x : attention · > 4x : dangereux",
+    piege: "Certains secteurs (utilities, concessions) supportent naturellement plus de dette car leurs revenus sont régulés et stables. Le contexte sectoriel est clé.",
+    exemple: "Air Liquide 2.5x = raisonnable. Orange 4.2x = risqué. Hermès dette négative = forteresse financière.",
+    icone: "🏦",
+  },
+  "1 an": {
+    titre: "Performance sur 1 an",
+    definition: "Évolution du cours de bourse sur les 12 derniers mois. Inclut la hausse/baisse du prix mais pas les dividendes (hors rendement total).",
+    lecture: "Indicateur de momentum à court terme. Peu pertinent seul pour une stratégie long terme.",
+    piege: "Une action qui a beaucoup baissé n'est pas forcément une opportunité. Une action qui a beaucoup monté n'est pas forcément trop chère. Le contexte et la thèse priment.",
+    exemple: "Kering -38% en 1 an = peut être une opportunité si Gucci rebondit. Ou un piège si la crise s'approfondit.",
+    icone: "📅",
+  },
+  "5 ans": {
+    titre: "Performance sur 5 ans",
+    definition: "Évolution du cours sur 5 ans. Indicateur bien plus pertinent pour évaluer la qualité réelle d'un investissement.",
+    lecture: "< +20% sur 5 ans = sous-performance probable vs ETF World. +20–60% : correct. > +80% : excellent. > +150% : exceptionnel.",
+    piege: "5 ans peut inclure le COVID (crash 2020 puis rebond). Vérifier que la période choisie n'est pas trompeuse (entrée au creux, sortie au pic).",
+    exemple: "Schneider +192% sur 5 ans = exceptionnel. Worldline -85% = destruction de valeur massive.",
+    icone: "📈",
+  },
+  "4-5 ANS": {
+    titre: "Score Potentiel 4–5 ans",
+    definition: "Score sur 10 calculé selon : qualité du moat, dynamique sectorielle, valorisation actuelle, visibilité des bénéfices, catalyseurs identifiés, et solidité du bilan.",
+    lecture: "< 5 : peu attractif · 5–7 : correct · 7–8.5 : bon potentiel · > 8.5 : conviction forte",
+    piege: "Ce score est une synthèse qualitative, pas une garantie de performance. Les marchés peuvent récompenser ou punir une bonne thèse de façon irrationnelle à court terme.",
+    exemple: "Schneider 9.5 : 3 mégatendances simultanées + exécution irréprochable. Worldline 3.5 : moat détruit par l'IA.",
+    icone: "🎯",
+  },
+  "TRANSM.": {
+    titre: "Score de Transmission (★)",
+    definition: "Pertinence de l'action pour une logique patrimoniale long terme : transmettre un actif à un enfant, une filleule, ou via une assurance-vie. Critères : dividende stable, faible volatilité, thèse durable, lisibilité.",
+    lecture: "★ : déconseillé · ★★ : possible · ★★★ : correct · ★★★★ : bon · ★★★★★ : référence patrimoniale",
+    piege: "Une action très performante peut avoir un mauvais score transmission si elle est trop volatile ou si sa thèse dépend de facteurs incertains.",
+    exemple: "Air Liquide ★★★★★ : 47 ans de dividende croissant. Teleperformance ★★ : business model menacé par l'IA.",
+    icone: "🎁",
+  },
+  verdict: {
+    titre: "Verdict d'investissement",
+    definition: "Synthèse de l'analyse fondamentale à horizon 4-5 ans, basée sur : valorisation, qualité du moat, dynamique sectorielle, bilan, dividende, et catalyseurs.",
+    lecture: "▲ ACHETER : conviction positive sur l'horizon · ◆ SURVEILLER : attendre le bon point d'entrée ou la confirmation de la thèse · ▼ ÉVITER : risques structurels ou destruction de valeur",
+    piege: "Un verdict ÉVITER ne signifie pas que l'action ne peut pas monter à court terme. Il signifie que le rapport risque/rendement est défavorable sur 4-5 ans selon l'analyse fondamentale.",
+    exemple: "Worldline ÉVITER malgré -85% : une mauvaise entreprise pas chère reste une mauvaise entreprise.",
+    icone: "⚖️",
+  },
+  moat: {
+    titre: "🏰 Moat — Fossé Concurrentiel",
+    definition: "Concept inventé par Warren Buffett. Désigne l'avantage durable qui protège une entreprise de la concurrence, comme un fossé protège un château. Plus le moat est large, plus l'entreprise peut maintenir sa rentabilité longtemps.",
+    lecture: "Types : Monopole/duopole · Marque (pricing power) · Coûts de transfert élevés · Réseau (effet réseau) · Brevet/réglementation · Économies d'échelle",
+    piege: "Les moats s'érodent avec le temps. La tech peut détruire un moat en quelques années (Teleperformance vs IA). Toujours réévaluer la solidité du moat.",
+    exemple: "Air Liquide : pipelines impossibles à répliquer = moat physique permanent. Hermès : liste d'attente Birkin = moat psychologique et de rareté.",
+    icone: "🏰",
+  },
+  these: {
+    titre: "📈 Thèse d'investissement",
+    definition: "Le raisonnement structuré qui justifie l'achat de ce titre à ce moment. Une bonne thèse répond à : Pourquoi cette entreprise ? Pourquoi maintenant ? Quel est le potentiel de revalorisation ?",
+    lecture: "Doit être simple, vérifiable, et avec un horizon défini. Si tu ne peux pas l'expliquer en 3 phrases, tu ne la comprends pas assez.",
+    piege: "Ne jamais investir sur une thèse floue du type 'c'est une grande marque' ou 'tout le monde en parle'. La thèse doit identifier un catalyseur précis.",
+    exemple: "Schneider : data centers + rénovation EU + électrification = 3 mégatendances simultanées sur 10 ans.",
+    icone: "📈",
+  },
+  risques: {
+    titre: "⚠️ Risques",
+    definition: "Les facteurs qui pourraient invalider la thèse ou réduire significativement la valeur de l'investissement. Tout investissement a des risques — les ignorer est la première erreur de l'investisseur débutant.",
+    lecture: "Risques à évaluer : opérationnel · réglementaire · géopolitique · technologique · financier (dette) · de valorisation · de marché",
+    piege: "Un risque connu et pricé par le marché est moins dangereux qu'un risque ignoré. Le risque de Chine pour LVMH est connu — d'où la décote actuelle.",
+    exemple: "Air Liquide : valorisation premium = si déception sur la croissance, la chute peut être rapide même sans problème fondamental.",
+    icone: "⚠️",
+  },
+  transmission: {
+    titre: "🎁 Logique de Transmission",
+    definition: "Pertinence de ce titre dans une logique patrimoniale : investissement pour un enfant, via une assurance-vie, ou avec un objectif de revenus réguliers sur 15-20 ans.",
+    lecture: "Critères prioritaires : dividende stable et croissant · faible volatilité · thèse lisible à 20 ans · secteur non disruptable · bilan solide",
+    piege: "La meilleure performance à court terme n'est pas le meilleur actif à transmettre. La régularité et la visibilité priment sur la performance spectaculaire.",
+    exemple: "Vinci : concessions autoroutières 40 ans = rente quasi-garantie. STMicro : trop volatile pour une transmission sereine.",
+    icone: "🎁",
+  },
+  catalyseurs: {
+    titre: "⚡ Catalyseurs",
+    definition: "Événements ou tendances spécifiques susceptibles d'accélérer la réalisation de la thèse dans les 12–36 mois. Ce sont les éléments qui transforment une bonne entreprise en bon investissement maintenant.",
+    lecture: "Types : lancement produit · retournement sectoriel · rebond géographique · changement réglementaire · acquisition · amélioration marges",
+    piege: "Un catalyseur attendu depuis trop longtemps devient une 'thèse qui traîne'. Si rien ne se passe en 2 ans, réévaluer la position.",
+    exemple: "Thales : OTAN 2% PIB = flux budgétaires massifs garantis sur 10 ans = catalyseur structurel, pas ponctuel.",
+    icone: "⚡",
+  },
+};
+
+function Tooltip({ id, children, position = "top" }) {
+  const [visible, setVisible] = useState(false);
+  const tip = TOOLTIPS[id];
+  if (!tip) return children;
+
+  return (
+    <div
+      style={{ position: "relative", display: "inline-flex" }}
+      onMouseEnter={() => setVisible(true)}
+      onMouseLeave={() => setVisible(false)}
+    >
+      {children}
+      {visible && (
+        <div style={{
+          position: "absolute",
+          zIndex: 9999,
+          bottom: position === "top" ? "calc(100% + 10px)" : "auto",
+          top: position === "bottom" ? "calc(100% + 10px)" : "auto",
+          left: "50%",
+          transform: "translateX(-50%)",
+          width: 320,
+          background: "#0A0D14",
+          border: `1px solid ${C.gold}50`,
+          borderRadius: 10,
+          padding: "14px 16px",
+          boxShadow: "0 8px 40px rgba(0,0,0,0.8)",
+          pointerEvents: "none",
+        }}>
+          {/* Arrow */}
+          <div style={{
+            position: "absolute",
+            [position === "top" ? "bottom" : "top"]: -6,
+            left: "50%", transform: "translateX(-50%)",
+            width: 10, height: 6,
+            borderLeft: "5px solid transparent",
+            borderRight: "5px solid transparent",
+            [position === "top" ? "borderTop" : "borderBottom"]: `6px solid ${C.gold}50`,
+          }} />
+
+          {/* Titre */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+            <span style={{ fontSize: 16 }}>{tip.icone}</span>
+            <span style={{ fontWeight: 700, fontSize: 13, color: C.gold, fontFamily: "monospace" }}>{tip.titre}</span>
+          </div>
+
+          {/* Definition */}
+          <div style={{ marginBottom: 8 }}>
+            <div style={{ fontSize: 9, letterSpacing: 2, color: C.dim, fontFamily: "monospace", marginBottom: 4 }}>C'EST QUOI</div>
+            <p style={{ margin: 0, fontSize: 12, color: C.text, lineHeight: 1.6 }}>{tip.definition}</p>
+          </div>
+
+          {/* Lecture */}
+          <div style={{ marginBottom: 8, padding: "8px 10px", background: C.surface, borderRadius: 6 }}>
+            <div style={{ fontSize: 9, letterSpacing: 2, color: C.dim, fontFamily: "monospace", marginBottom: 4 }}>COMMENT LIRE</div>
+            <p style={{ margin: 0, fontSize: 11, color: C.sub, lineHeight: 1.6, fontFamily: "monospace" }}>{tip.lecture}</p>
+          </div>
+
+          {/* Piège */}
+          <div style={{ marginBottom: 8, padding: "8px 10px", background: "#1A0800", borderRadius: 6, borderLeft: `2px solid ${C.red}` }}>
+            <div style={{ fontSize: 9, letterSpacing: 2, color: C.red, fontFamily: "monospace", marginBottom: 4 }}>⚠️ PIÈGE FRÉQUENT</div>
+            <p style={{ margin: 0, fontSize: 11, color: "#FCA5A5", lineHeight: 1.6 }}>{tip.piege}</p>
+          </div>
+
+          {/* Exemple */}
+          <div style={{ padding: "8px 10px", background: C.greenDim, borderRadius: 6, borderLeft: `2px solid ${C.green}` }}>
+            <div style={{ fontSize: 9, letterSpacing: 2, color: C.green, fontFamily: "monospace", marginBottom: 4 }}>EXEMPLE CONCRET</div>
+            <p style={{ margin: 0, fontSize: 11, color: "#86EFAC", lineHeight: 1.6 }}>{tip.exemple}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MetricMini({ label, value, color, tipId }) {
+  const inner = (
+    <div style={{ textAlign: "right", cursor: tipId ? "help" : "default" }}>
+      <div style={{ fontSize: 9, color: C.dim, fontFamily: "monospace", letterSpacing: 1, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 3 }}>
+        {label}
+        {tipId && <span style={{ color: C.goldDim, fontSize: 9 }}>?</span>}
+      </div>
+      <div style={{ fontSize: 13, fontWeight: 700, fontFamily: "monospace", color: color || C.text, marginTop: 1 }}>{value}</div>
+    </div>
+  );
+  if (!tipId) return inner;
+  return <Tooltip id={tipId}>{inner}</Tooltip>;
+}
+
+function Section({ title, color, children, tipId }) {
+  return (
+    <div>
+      <Tooltip id={tipId} position="bottom">
+        <div style={{ fontSize: 11, fontWeight: 700, color, marginBottom: 5, cursor: "help", display: "inline-flex", alignItems: "center", gap: 5 }}>
+          {title}
+          <span style={{ fontSize: 10, color: C.goldDim, background: "#1A1400", borderRadius: 3, padding: "1px 5px", fontFamily: "monospace" }}>?</span>
+        </div>
+      </Tooltip>
+      <p style={{ margin: 0, fontSize: 12, color: C.sub, lineHeight: 1.7 }}>{children}</p>
+    </div>
+  );
+}
